@@ -22,6 +22,7 @@ import {
 } from 'node:fs/promises'
 import { refreshCsvDigest } from './csv-digest'
 import { createServer } from 'node:http'
+import { totalmem } from 'node:os'
 import { basename, dirname, isAbsolute, join, resolve as resolvePath, extname } from 'node:path'
 import { promisify } from 'node:util'
 
@@ -255,6 +256,7 @@ import {
 import { fillsToWrite, formulaResultsToWrite } from '../shared/cell-list'
 import { IPC_CHANNELS } from '../shared/ipc-channels'
 import { OPENABLE_LINK_PROTOCOLS } from '../shared/link-protocols'
+import { systemMemoryArgument } from '../shared/system-memory'
 import {
   aiRunBlockChunk,
   aiSettingsFromStored,
@@ -3829,6 +3831,7 @@ export async function createSheetsWindow(
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset' as const } : {}),
     webPreferences: {
       preload: runtime.preloadPath,
+      additionalArguments: [systemMemoryArgument(totalmem())],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -3906,6 +3909,7 @@ export async function exportSheetsPdfHeadless(
     height: 900,
     webPreferences: {
       preload: runtime.preloadPath,
+      additionalArguments: [systemMemoryArgument(totalmem())],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -3951,6 +3955,7 @@ export function createSheetsView(
   const view = new WebContentsView({
     webPreferences: {
       preload: runtime.preloadPath,
+      additionalArguments: [systemMemoryArgument(totalmem())],
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,

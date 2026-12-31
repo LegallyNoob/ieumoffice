@@ -3361,7 +3361,7 @@ export interface McpCommandResult {
 export interface DesktopApi {
   /** Memory of the computer: how much of a large workbook is kept loaded goes
    *  by it. Absent where the host cannot tell (the phone app). */
-  readonly systemMemoryBytes?: number
+  readonly systemMemoryBytes?: number | undefined
   /** open any shell-routed document path (an AI answer's filenav citation) */
   openSourcePath(path: string): Promise<void>
   /** Korean name and Hangul coverage of the enumerated families (read from the font

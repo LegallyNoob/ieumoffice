@@ -236,6 +236,9 @@ import {
   windowMcpState,
   windowMcpUsableServers,
   toolStepLabel,
+  answerMark,
+  keptAnswer,
+  type AnswerMark,
 } from '@genoffice/agent-core'
 import type { AiSettings, AiProviderId, AiSubscriptionUsage } from '@genoffice/ai-provider/browser'
 import { localModelCapabilities } from '@genoffice/ai-provider/browser'
@@ -317,6 +320,8 @@ interface EngineResultParams {
 interface StoredChatEntry {
   readonly role: 'user' | 'assistant'
   readonly text: string
+  /** whose answer it is, where that is known (ChatMessage.ai) */
+  readonly ai?: 'solar' | undefined
   readonly tools?:
     | readonly {
         name: string
@@ -2243,7 +2248,7 @@ export function App({
     windowMcpState()?.newConversation()
     // Restore model context: follow-ups after reopening the file continue the
     // previous conversation (only when the loop is idle and has no history)
-    agentLoopRef.current?.restore(msgs.map((m) => ({ role: m.role, text: m.text })))
+    agentLoopRef.current?.restore(msgs.map(keptAnswer))
   }
 
   const persistChatMessage = (
@@ -2259,6 +2264,7 @@ export function App({
     attachments?: readonly AttachmentMeta[],
     scope?: AiScopeQuoteData,
     skillChips?: readonly SkillChipRef[],
+    mark: AnswerMark = {},
   ): boolean => {
     const record = {
       role,
@@ -2278,6 +2284,7 @@ export function App({
         : {}),
       ...(scope ? { scope } : {}),
       ...(skillChips && skillChips.length > 0 ? { skills: [...skillChips] } : {}),
+      ...mark,
     }
     // a chosen project (or this workbook's earlier chat) records it; otherwise as before
     if (projectRef.current?.chat.persist(record)) return true
@@ -2399,6 +2406,7 @@ export function App({
   const agentLoopRef = useRef<AgentLoop | null>(null)
   if (!agentLoopRef.current) {
     agentLoopRef.current = new AgentLoop({
+      tracksAnswers: true,
       transport: agentTransportRef.current,
       sentWithDocument: true,
       systemSuffix: aiLangDirective,
@@ -2571,7 +2579,15 @@ export function App({
           // Persist the assistant message (side effect outside the updater;
           // tools stores the run's complete activity)
           if (!cancelled && finalText) {
-            persistChatMessage('assistant', finalText, runToolsRef.current)
+            persistChatMessage(
+              'assistant',
+              finalText,
+              runToolsRef.current,
+              undefined,
+              undefined,
+              undefined,
+              answerMark(agentLoopRef.current),
+            )
           }
           setAiRunScope(undefined)
           projectRef.current?.finishSend()

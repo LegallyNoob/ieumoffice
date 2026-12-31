@@ -148,6 +148,7 @@ import {
   setAiProxyRouteResolver,
   setAiUserAgent,
   setRescueFetch,
+  solarAnswer,
   streamForProvider,
   type AiSettings,
   type AiStreamChunk,
@@ -5883,47 +5884,56 @@ export function registerSheetsAiIpc(): void {
     try {
       let stopReason: string | undefined
       let acpNative = false
-      await streamForProvider(provider, config, system, messages, tools, maxTokens, {
-        ...(request.sessionId ? { sessionId: request.sessionId } : {}),
-        signal: controller.signal,
-        onDelta: (text) => send({ requestId, type: 'delta', text }),
-        onReasoningDelta: (text) => send({ requestId, type: 'reasoning', text }),
-        onToolCall: (toolCall) => send({ requestId, type: 'tool-call', toolCall }),
-        // only a turn of the person's conversation may run on an ACP agent (decision 0192)
-        ...(request.interactive === true
-          ? {
-              onAcpToolCall: async (toolCall: AgentToolCall) => {
-                const callId = globalThis.crypto.randomUUID()
-                const pending = acpToolBroker.waitForResult({
-                  senderId: event.sender.id,
-                  requestId,
-                  callId,
-                  signal: controller.signal,
-                })
-                send({ requestId, type: 'acp-tool-call', callId, toolCall })
-                const result = await pending
-                return checkedToolResult(
-                  { senderId, provider, model: config.model },
-                  {
-                    id: toolCall.id,
-                    name: toolCall.name,
-                    output: result.output,
-                    ...(result.isError ? { isError: true } : {}),
-                  },
-                )
-              },
-              onAcpNativeDone: () => {
-                acpNative = true
-              },
-            }
-          : {}),
-        onActivity: ping,
-        onStopReason: (reason) => {
-          stopReason = reason
+      await streamForProvider(
+        provider,
+        config,
+        system,
+        messages,
+        tools,
+        maxTokens,
+        {
+          ...(request.sessionId ? { sessionId: request.sessionId } : {}),
+          signal: controller.signal,
+          onDelta: (text) => send({ requestId, type: 'delta', text }),
+          onReasoningDelta: (text) => send({ requestId, type: 'reasoning', text }),
+          onToolCall: (toolCall) => send({ requestId, type: 'tool-call', toolCall }),
+          // only a turn of the person's conversation may run on an ACP agent (decision 0192)
+          ...(request.interactive === true
+            ? {
+                onAcpToolCall: async (toolCall: AgentToolCall) => {
+                  const callId = globalThis.crypto.randomUUID()
+                  const pending = acpToolBroker.waitForResult({
+                    senderId: event.sender.id,
+                    requestId,
+                    callId,
+                    signal: controller.signal,
+                  })
+                  send({ requestId, type: 'acp-tool-call', callId, toolCall })
+                  const result = await pending
+                  return checkedToolResult(
+                    { senderId, provider, model: config.model },
+                    {
+                      id: toolCall.id,
+                      name: toolCall.name,
+                      output: result.output,
+                      ...(result.isError ? { isError: true } : {}),
+                    },
+                  )
+                },
+                onAcpNativeDone: () => {
+                  acpNative = true
+                },
+              }
+            : {}),
+          onActivity: ping,
+          onStopReason: (reason) => {
+            stopReason = reason
+          },
+          onUsage: (usage) => send({ requestId, type: 'usage', usage }),
+          ...subscriptionStreamCallbacks(requestId, send),
         },
-        onUsage: (usage) => send({ requestId, type: 'usage', usage }),
-        ...subscriptionStreamCallbacks(requestId, send),
-      })
+        request.solarOnly ? { solarOnly: true } : undefined,
+      )
       // sheets tsconfig sets exactOptionalPropertyTypes: an explicit
       // `stopReason: undefined` is not assignable to AiStreamChunk, so only
       // include the property when a reason was actually reported.
@@ -5932,10 +5942,11 @@ export function registerSheetsAiIpc(): void {
         type: 'done',
         ...(stopReason !== undefined ? { stopReason } : {}),
         ...(acpNative ? { acpNative: true } : {}),
+        ...solarAnswer(provider, config.model),
       })
     } catch (err) {
       if (controller.signal.aborted) {
-        send({ requestId, type: 'done' })
+        send({ requestId, type: 'done', ...solarAnswer(provider, config.model) })
       } else {
         send(aiStreamErrorChunk(requestId, err))
       }
@@ -6114,6 +6125,7 @@ export function registerProjectIpc(): void {
         scope?: { label: string; text?: string }
         /** skill chips of a user message; the store bounds and filters them */
         skills?: unknown
+        ai?: unknown
       },
     ) => {
       if (args.role !== 'user' && args.role !== 'assistant') {
@@ -6133,6 +6145,7 @@ export function registerProjectIpc(): void {
       if (args.tools) msg.tools = args.tools
       if (args.attachments) msg.attachments = args.attachments
       if (args.scope) msg.scope = args.scope
+      if (args.ai === 'solar') msg.ai = 'solar'
       if (Array.isArray(args.skills)) msg.skills = args.skills as NonNullable<typeof msg.skills>
 
       getSheetsProjectStore().appendChatMessage(args.projectId, args.chatId, msg)

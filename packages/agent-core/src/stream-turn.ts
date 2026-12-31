@@ -111,7 +111,14 @@ export function receiveStreamTurn(cb: AgentStreamCallbacks, hooks: StreamTurnHoo
     if (chunk.type === 'done') {
       settle()
       if (chunk.stopReason) cb.onStopReason?.(chunk.stopReason)
-      cb.onDone(chunk.acpNative ? { acpNative: true } : undefined)
+      cb.onDone(
+        chunk.acpNative || chunk.solar
+          ? {
+              ...(chunk.acpNative ? { acpNative: true } : {}),
+              ...(chunk.solar ? { solar: true } : {}),
+            }
+          : undefined,
+      )
       return
     }
     if (chunk.type === 'error') {

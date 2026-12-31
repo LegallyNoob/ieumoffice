@@ -232,6 +232,7 @@ export {
   freePartnerOn,
   freePartnerStatusOf,
   isFreePartnerStopCode,
+  solarAnswer,
 } from './free-partner'
 export type {
   FreePartnerDataConsent,

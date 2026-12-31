@@ -133,6 +133,12 @@
  *   drops it on redo and on undoing a resize). Both formats now carry the block the way the
  *   studio's own block delete does.
  *
+ * studio-emptied-look
+ *   Erasing all of the first paragraph's text put its font and size back to the document's
+ *   default, and an undo brought the text back without them. The delete commands, a joined
+ *   paragraph and a composition that replaces or takes the whole text now keep the look the
+ *   text ended in (studio-plugin/emptied-look.mjs); the undo puts the paragraph back whole.
+ *
  * studio-format-caret, studio-format-caret-place
  *   A character or paragraph format leaves the caret where it is in the text, so the studio
  *   did not ask the engine for its place again: after an alignment (or a font size over a
@@ -2712,6 +2718,121 @@ const PATCHES = {
       },
     ],
   },
+  // All of a paragraph's text taken out, typed over or joined away: the empty paragraph keeps the
+  // look it ended in (studio-plugin/emptied-look.mjs), and one undo brings text and look back
+  'studio-emptied-look': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]command\.ts$/,
+    edits: [
+      {
+        find: "import { touchesMemoAnchor } from '../core/memo';",
+        replace: [
+          "import { touchesMemoAnchor } from '../core/memo';",
+          `import { keepLook, keepingLastLook, lookBeforeEmptying } from '${CELL_EDITS_MODULE}';`,
+        ].join('\n'),
+      },
+      {
+        find: [
+          '/**',
+          ' * 본문·셀에서 `deleteCount`자를 지우고 `text`를 넣는다. IME 조합과 수정(덮어쓰기) 입력이',
+          ' * 같이 쓴다. 조건이 맞으면 한 번의 local replace fast path로 처리한다.',
+          ' */',
+          'export function replaceTextWithMutationEffects(',
+        ].join('\n'),
+        replace: [
+          '/** ieum: a look set after an edit can move more than the page the edit answered for. */',
+          'function effectsWithLook(effects: TextMutationEffects): TextMutationEffects {',
+          '  return effects.affectedPageIndex !== undefined',
+          '    ? IMMEDIATE_TEXT_MUTATION_EFFECTS',
+          '    : { ...effects, bodyParagraph: undefined };',
+          '}',
+          '',
+          '/** ieum: the replacement below, keeping the look of a paragraph whose whole text it takes. */',
+          'export function replaceTextWithMutationEffects(',
+          '  wasm: WasmBridge,',
+          '  pos: DocumentPosition,',
+          '  deleteCount: number,',
+          '  text: string,',
+          '): TextMutationEffects {',
+          '  const look = lookBeforeEmptying(wasm, pos, deleteCount);',
+          '  const effects = ieumReplaceText(wasm, pos, deleteCount, text);',
+          '  return keepLook(wasm, pos, look) ? effectsWithLook(effects) : effects;',
+          '}',
+          '',
+          '/**',
+          ' * 본문·셀에서 `deleteCount`자를 지우고 `text`를 넣는다. IME 조합과 수정(덮어쓰기) 입력이',
+          ' * 같이 쓴다. 조건이 맞으면 한 번의 local replace fast path로 처리한다.',
+          ' */',
+          'function ieumReplaceText(',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '    try {',
+          '      this.lastMutationEffects = deleteTextWithMutationEffects(wasm, this.position, this.count);',
+          '    } catch (error) {',
+        ].join('\n'),
+        replace: [
+          '    // ieum: putting the letters back does not bring the look back; the paragraph itself does',
+          '    let look = lookBeforeEmptying(wasm, this.position, this.count);',
+          '    const whole = look !== null && this.fragmentId === null;',
+          '    if (whole) this.fragmentId = captureTextFragment(wasm, this.position);',
+          '    if (this.fragmentId === null) look = null;',
+          '    try {',
+          '      this.lastMutationEffects = deleteTextWithMutationEffects(wasm, this.position, this.count);',
+          '      if (keepLook(wasm, this.position, look)) {',
+          '        this.lastMutationEffects = effectsWithLook(this.lastMutationEffects);',
+          '      } else if (whole) {',
+          '        this.discard(wasm);',
+          '      }',
+          '    } catch (error) {',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '        wasm.deleteRangeInCellByPath(',
+          '          start.sectionIndex, start.parentParaIndex!, cellPathJson(start),',
+          '          cellParaIndexOf(start), start.charOffset, cellParaIndexOf(end), end.charOffset, true,',
+          '        );',
+        ].join('\n'),
+        replace: [
+          '        keepingLastLook(wasm, start, end, () => wasm.deleteRangeInCellByPath(',
+          '          start.sectionIndex, start.parentParaIndex!, cellPathJson(start),',
+          '          cellParaIndexOf(start), start.charOffset, cellParaIndexOf(end), end.charOffset, true,',
+          '        ));',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '          wasm.deleteRange(',
+          '            start.sectionIndex, start.paragraphIndex, start.charOffset,',
+          '            end.paragraphIndex, end.charOffset, true,',
+          '          );',
+        ].join('\n'),
+        replace: [
+          '          keepingLastLook(wasm, start, end, () => wasm.deleteRange(',
+          '            start.sectionIndex, start.paragraphIndex, start.charOffset,',
+          '            end.paragraphIndex, end.charOffset, true,',
+          '          ));',
+        ].join('\n'),
+      },
+      {
+        find: '    this.removedParaMeta = JSON.parse(wasm.mergeParagraph(sec, para)).removedParaMeta;',
+        replace: [
+          '    const joined = { ...this.position, paragraphIndex: para - 1, charOffset: this.mergePointOffset };',
+          '    this.removedParaMeta = JSON.parse(keepingLastLook(wasm, joined, this.position, () =>',
+          '      wasm.mergeParagraph(sec, para))).removedParaMeta;',
+        ].join('\n'),
+      },
+      {
+        find: '    this.removedParaMeta = JSON.parse(wasm.mergeParagraph(sec, para + 1)).removedParaMeta;',
+        replace: [
+          '    const next = { ...this.position, paragraphIndex: para + 1 };',
+          '    this.removedParaMeta = JSON.parse(keepingLastLook(wasm, this.position, next, () =>',
+          '      wasm.mergeParagraph(sec, para + 1))).removedParaMeta;',
+        ].join('\n'),
+      },
+    ],
+  },
   // The caret is drawn where a format moved the text to
   'studio-format-caret': {
     file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler\.ts$/,
@@ -4924,6 +5045,7 @@ export const STUDIO_PATCHES = /** @type {const} */ ([
   'studio-cell-block-empty',
   'studio-cell-edits',
   'studio-cell-block-format-undo',
+  'studio-emptied-look',
   'studio-format-caret',
   'studio-format-caret-place',
   'studio-note-text',

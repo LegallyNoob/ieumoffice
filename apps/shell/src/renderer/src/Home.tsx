@@ -29,6 +29,7 @@ import iconWhiteboard from './assets/file-whiteboard.svg'
 import iconVoice from './assets/file-voice.svg'
 import iconImage from './assets/file-image.svg'
 import { placeFolderMenu } from './folder-menu-position'
+import { sortByModified } from './file-sort'
 import {
   canQuickRemoveRecentRow,
   isRecentRowRemoveKey,
@@ -1624,11 +1625,13 @@ export function Home({
   const loadMoreRef = useRef(loadMore)
   loadMoreRef.current = loadMore
 
-  // oldest-first over a partially loaded list would miss the tail pages —
-  // keep pulling until the list is complete (backend caps recents at 100)
+  // the modified column orders the whole list by time: Recents pages arrive in
+  // last-opened order and oldest-first reverses them, so a partially loaded
+  // list would miss rows from the tail pages — keep pulling until the list is
+  // complete (backend caps recents at 100)
   useEffect(() => {
-    if (fileSort === 'oldest' && hasMore) loadMoreRef.current()
-  }, [fileSort, hasMore, entries.length])
+    if (hasMore && (view === 'recent' || fileSort === 'oldest')) loadMoreRef.current()
+  }, [view, fileSort, hasMore, entries.length])
 
   // Load the next page once the bottom sentinel enters the viewport (240px early);
   // depending on entries.length rebuilds the observer after each page — observe fires an immediate
@@ -3084,11 +3087,13 @@ export function Home({
       return orderedSearchHits(searchPage.hits).map((h) => h.path)
     }
     if (selectedFolder && rootOf(selectedFolder, roots)?.readable) {
-      const sorted = fileSort === 'oldest' ? [...folderFiles].reverse() : folderFiles
-      return sorted.filter((e) => !e.missing).map((e) => e.path)
+      return sortByModified(folderFiles, fileSort)
+        .filter((e) => !e.missing)
+        .map((e) => e.path)
     }
-    const sorted = fileSort === 'oldest' ? [...entries].reverse() : entries
-    return sorted.filter((e) => !e.missing).map((e) => e.path)
+    return sortByModified(entries, fileSort)
+      .filter((e) => !e.missing)
+      .map((e) => e.path)
   })()
 
   useEffect(() => {
@@ -3252,7 +3257,8 @@ export function Home({
   function renderFolderContent() {
     if (roots.length === 0) return null
     const total = folderSubfolders.length + folderFiles.length
-    const sortedFiles = fileSort === 'oldest' ? [...folderFiles].reverse() : folderFiles
+    const sortedSubfolders = sortByModified(folderSubfolders, fileSort)
+    const sortedFiles = sortByModified(folderFiles, fileSort)
     return (
       <main className="content">
         <section className="quick-start" aria-label={t('secQuickStart')}>
@@ -3347,7 +3353,7 @@ export function Home({
                 <span />
               </div>
               <ul className="recent-list">
-                {folderSubfolders.map((entry) => renderSubfolderRow(entry))}
+                {sortedSubfolders.map((entry) => renderSubfolderRow(entry))}
                 {sortedFiles.map((entry) => renderFileRow(entry, 'folder'))}
               </ul>
             </div>
@@ -3513,9 +3519,7 @@ export function Home({
                 <span />
               </div>
               <ul className="recent-list">
-                {(fileSort === 'oldest' ? [...entries].reverse() : entries).map((entry) =>
-                  renderFileRow(entry, 'global'),
-                )}
+                {sortByModified(entries, fileSort).map((entry) => renderFileRow(entry, 'global'))}
               </ul>
               {hasMore && (
                 <div ref={sentinelRef} className="load-more" aria-hidden="true">

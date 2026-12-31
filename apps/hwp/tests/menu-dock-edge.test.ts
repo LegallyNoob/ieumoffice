@@ -1,15 +1,9 @@
 /** @vitest-environment jsdom */
 /**
- * Adversarial edge-case suite for useMenuDock (review of PR #1474).
- *
- * Drop in as apps/hwp/tests/menu-dock-edge.test.ts (or merge into menu-dock.test.ts).
- * It models the real app-row layout: dock (360px open / 34px rail) + stage/iframe,
- * flex main axis following `dir`, and the frame WIDTH stays invariant when the side
- * flips — only its right edge moves (the exact case a ResizeObserver cannot see).
- *
- * NOTE: the last-but-one test ("dir flip to RTL") FAILS on PR #1474 as written and
- * passes once `dir` is added to the MutationObserver's attributeFilter
- * (see menu-dock-hardening.patch).
+ * Edge cases of useMenuDock (#1469). It models the app row: the AI panel (360px open,
+ * 34px as a rail) and the editor frame, whose main axis follows `dir`. The frame keeps
+ * its width when the panel changes sides or the direction flips and only its right edge
+ * moves, which a ResizeObserver does not report.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement, useRef } from 'react'
@@ -167,7 +161,11 @@ function Probe({
     container: app,
   })
   seen.push(dock)
-  return createElement('div', { ref: app }, createElement('span', { className: 'tools', ref: toolsRef }))
+  return createElement(
+    'div',
+    { ref: app },
+    createElement('span', { className: 'tools', ref: toolsRef }),
+  )
 }
 
 function setSide(side: 'left' | 'right' | null): void {
@@ -193,7 +191,7 @@ const tick = async (n = 3): Promise<void> => {
   }
 }
 
-describe('useMenuDock adversarial edges', () => {
+describe('useMenuDock edge cases', () => {
   it('mounts correctly when the side attribute is already right', async () => {
     model.side = 'right'
     document.documentElement.dataset.aiPanelSide = 'right'
@@ -224,7 +222,8 @@ describe('useMenuDock adversarial edges', () => {
         setSide(s)
         await Promise.resolve()
       })
-      if (s === 'right') expect(seen.at(-1)).toEqual({ mode: 'docked', top: 0, right: 392, height: 28 })
+      if (s === 'right')
+        expect(seen.at(-1)).toEqual({ mode: 'docked', top: 0, right: 392, height: 28 })
       else expect(seen.at(-1)).toEqual({ mode: 'docked', top: 0, right: 32, height: 28 })
     }
   })

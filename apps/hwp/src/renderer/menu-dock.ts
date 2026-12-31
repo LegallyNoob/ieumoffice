@@ -133,12 +133,12 @@ export function useMenuDock({ active, reserve, frame, container }: MenuDockOptio
   // the AI panel changes sides by flex order, so the editor keeps its width and only
   // slides sideways: the size observers stay quiet, and the side attribute on the root
   // is what says the frame moved
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active || typeof MutationObserver !== 'function') return
     const observer = new MutationObserver(() => setLayoutTick((tick) => tick + 1))
     observer.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ['data-ai-panel-side'],
+      attributeFilter: ['data-ai-panel-side', 'dir'],
     })
     return () => observer.disconnect()
   }, [active])

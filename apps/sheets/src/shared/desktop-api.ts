@@ -3069,6 +3069,7 @@ export const aiStreamRequestSchema = z
     tools: z.array(agentToolDefSchema).max(MAX_AI_TOOLS).optional(),
     maxTokens: z.number().int().positive().optional(),
     interactive: z.literal(true).optional(),
+    solarOnly: z.literal(true).optional(),
   })
   .strict()
 

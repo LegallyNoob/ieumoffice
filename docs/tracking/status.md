@@ -325,7 +325,7 @@ Windows에서 Rust `xlsx-engine` 458개, 엔진 10개(`docx-engine`·`doc2docx`�
 
 **새 소식에 넣을 것.** 앱의 "이번 판에서 바뀐 것"(`apps/mobile/src/renderer/home/help/whatsNew.ts`, 22개 언어)과 두 스토어의 새 기능 글에 쓴다. 쓰기 전에 `git log --first-parent 7002c0bb9..origin/main`으로 빠진 것이 없는지 본다.
 
-- 아직 없다.
+- 넣지 않음(화면에 보이는 변화가 없다): Solar Free의 저장 허용 헤더를 `X-Collect-Log-Payload: true`로 바꾸고, 다른 AI의 답이 섞인 대화에는 붙이지 않는다(결정 0239 9항). 이 버전이 나가야 휴대폰에서 동의한 사람의 대화가 다시 저장된다.
 
 **스토어에 낼 때.**
 

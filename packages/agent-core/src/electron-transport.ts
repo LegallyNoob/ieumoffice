@@ -112,6 +112,8 @@ export interface IpcStreamChunk {
   callId?: string
   /** true on 'done' when an ACP-native agent drove its own tool loop for this run */
   acpNative?: boolean
+  /** true on 'done' when Upstage Solar answered this turn */
+  solar?: boolean
   error?: string
   /** machine-readable error cause; maps to a localized message (see errorText) */
   errorCode?: IpcStreamErrorKind
@@ -143,6 +145,8 @@ export interface IpcStreamStart<S> {
   tools: AgentToolDef[]
   /** a turn of the person's conversation (see AgentStreamRequest.interactive) */
   interactive?: true
+  /** every AI answer in `messages` is known to be Solar's (see AgentStreamRequest.solarOnly) */
+  solarOnly?: true
 }
 
 export { IPC_STREAM_SILENCE_TIMEOUT_MS }
@@ -369,6 +373,7 @@ export function createIpcTransport<S>(options: IpcTransportOptions<S>): AgentTra
             messages: request.messages,
             tools: request.tools,
             ...(request.interactive ? { interactive: true as const } : {}),
+            ...(request.solarOnly ? { solarOnly: true as const } : {}),
           }),
         ).catch((err: unknown) => {
           turn.fail(startFailureText(err, options.unknownErrorText))

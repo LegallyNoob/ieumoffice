@@ -159,10 +159,16 @@ it is on and chosen as the AI. No other connection switches to it by itself.
   and does not store it.
 - **Only if you agree: Upstage may store your conversations.** Two optional
   boxes, both unticked at first, with a box that ticks both; starting never
-  needs them. Your conversations are stored only with both ticked; then each
-  Solar Free chat request carries the header `X-Data-Collection: allow`.
-  Without both, no such header is sent at all. The quota check below never
-  carries it.
+  needs them. Your conversations are stored only with both ticked; then a
+  Solar Free chat request carries the header `X-Collect-Log-Payload: true`.
+  Without both, no such header is sent at all. Even with both ticked it is
+  left out of a conversation that holds another AI's answer, the result of a
+  tool that asks another AI or of an MCP server you added, or an answer whose
+  AI the app does not know (kept by an earlier version), until you start a new
+  conversation. It is also left out of requests outside a conversation, such as
+  a translation. Whose answers a conversation holds is kept
+  with the saved conversation and never sent to an AI. Text already in your document counts as yours, whoever wrote it. The
+  quota check below never carries the header.
   - [Optional] 1. Consent to the use of conversations: your conversations
     (requests and responses) are stored and used for service diagnosis, model
     evaluation and model training, for 1 year. Models the conversations were

@@ -580,11 +580,29 @@ official release.
 
 The Apache License 2.0 lets anyone modify and redistribute the software. A
 redistribution must include [LICENSE](LICENSE) and [NOTICE](NOTICE) and state
-which files were changed. The license grants no trademark rights (sections 4
-and 6): the names and logos "IeumOffice", "이음오피스" and "GenOffice" may not
-be used as the name of another product. The projects IeumOffice builds on,
+which files were changed. The projects IeumOffice builds on,
 GenOffice, rhwp and the others listed in [NOTICE](NOTICE) and in the installed
 `THIRD-PARTY-NOTICES.txt`, keep their own license terms.
+
+### The IeumOffice name and logo
+
+The Apache License 2.0 gives you rights to the code, not to the names or logos
+(section 6). Please use the names "IeumOffice" and "이음오피스" and the logo as
+follows.
+
+- **No permission needed:** to credit the source ("based on IeumOffice"), to
+  write about or describe IeumOffice, and to link to the official downloads.
+- **Written permission needed first (email is fine):** to use them in the name
+  of a modified version or of another product or service, in a menu or feature
+  name, an app icon, a domain or web address, a repository or package name, or
+  an app store listing. A GitHub fork made to contribute to IeumOffice may keep
+  the repository name.
+- **When you distribute a modified version:** use a different name and icon,
+  and say that it is not the official IeumOffice. Do not suggest that it is
+  affiliated with or endorsed by IeumOffice.
+
+The license does not cover the "GenOffice" name and logo either. Send questions
+about using the IeumOffice name to pblsketch@gmail.com.
 
 ### No warranty
 
